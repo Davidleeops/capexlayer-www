@@ -1,5 +1,5 @@
 'use strict';
-const CACHE='argentine-notebook-eb16334b0a48adce';
+const CACHE='argentine-notebook-bf364fad70a2866a';
 const ASSETS=['./','./index.html','./notebook.enc.json','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png'];
 const assetUrls=ASSETS.map(p=>new URL(p,self.registration.scope).href);
 self.addEventListener('install',event=>event.waitUntil((async()=>{const cache=await caches.open(CACHE);await Promise.all(assetUrls.map(async url=>{const response=await fetch(url,{cache:'reload'});if(!response.ok)throw Error('Notebook asset unavailable');await cache.put(url,response)}));await self.skipWaiting()})()));
