@@ -1,6 +1,6 @@
 'use strict';
-const GENERATION="beda997030da028b9f92e8826ae65abb";
-const HASHES={"/argentina/index.html":"814700ac5929c596d6cf5b62818af39a57f55d24a10fb622ddbda436339ba2b5","/argentina/notebook.enc.json":"1a5ba4ee0e00fbe018e841a023860d60a9aa473b82ec5125946c43b380cce895","/argentina/notebook.gzip.enc.json":"dcdbaa005dff42aedabe74aacf21d4ca6358c0ad8c9ad97658cd7cd5b41a1312","/argentina/manifest.webmanifest":"588aac7f7aaf5749ba3e17dde59bf1d919d47b8f795f149166443d01e5e4bcea","/argentina/icons/icon-192.png":"5a0cc3e07084679cc91151e8aaec6771af71ae788f04c4d59d31e4a23c9407e7","/argentina/icons/icon-512.png":"699720b9a4cadae05fc0523c2c0cc410552c73ff10e1799ffc8c9c47ff4a5b6a","/argentina/":"814700ac5929c596d6cf5b62818af39a57f55d24a10fb622ddbda436339ba2b5"};
+const GENERATION="23c2ad44b89e904825e040ae06bd63d1";
+const HASHES={"/argentina/index.html":"cdb58f4d1c97c46c9a6b1376e2bae3c21e9d9b7b4f3a6c68f879c2c6b114a92f","/argentina/notebook.enc.json":"9242eeb223339e185ec8f4e44be2f30114815940a5220c19e6cc939f31bf02f5","/argentina/notebook.gzip.enc.json":"bb7b99d850c88e527d3e6ca91cd396be5d96b6e2dab2ba3eff15e2233af3bf41","/argentina/manifest.webmanifest":"588aac7f7aaf5749ba3e17dde59bf1d919d47b8f795f149166443d01e5e4bcea","/argentina/icons/icon-192.png":"5a0cc3e07084679cc91151e8aaec6771af71ae788f04c4d59d31e4a23c9407e7","/argentina/icons/icon-512.png":"699720b9a4cadae05fc0523c2c0cc410552c73ff10e1799ffc8c9c47ff4a5b6a","/argentina/":"cdb58f4d1c97c46c9a6b1376e2bae3c21e9d9b7b4f3a6c68f879c2c6b114a92f"};
 const PREFIX='argentine-notebook-gzip-candidate-';
 const params=new URL(self.location.href).searchParams;
 const DEFAULT_CODEC=params.get('codec')==='gzip'?'gzip':'identity';
