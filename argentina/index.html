@@ -1,9 +1,89 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer"><title>Private language notebook</title><style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#102d29;color:#eff7f2;font:17px/1.6 system-ui;padding:24px}main{width:min(100%,470px)}small{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#b4d8c8}h1{font:normal 45px/1.12 Georgia,serif;margin:16px 0}p{color:#c4d9ce}label{display:block;margin:26px 0 8px}input{width:100%;padding:15px;border:1px solid #89a697;border-radius:9px;font:inherit;background:#fff;color:#163c30}button{margin-top:16px;width:100%;padding:14px;border:0;border-radius:9px;background:#cfeddc;color:#173c30;font:600 17px system-ui;cursor:pointer}button:disabled{opacity:.6}#message{min-height:28px;font-size:14px}footer{font-size:14px;color:#a6c6b5;margin-top:36px}a{color:#cfeddc}</style><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icons/icon-192.png"><meta name="theme-color" content="#17352f"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"></head><body><main><small>Personal study space</small><h1>Return to your<br>next conversation.</h1><p>This language notebook is encrypted. Enter your access code to open it in this browser.</p><form id="access"><label for="passphrase">Access code</label><input id="passphrase" type="password" autocomplete="current-password" required spellcheck="false"><button id="open" type="submit">Open notebook</button><p id="message" role="status" aria-live="polite"></p></form><footer>The access code is used locally to decrypt the notebook. Study progress stays in this browser. No account is created.</footer></main><script>
-'use strict';
-const decode=b=>Uint8Array.from(atob(b),c=>c.charCodeAt(0));
-const encode=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
-let manifestPromise=fetch('./notebook.enc.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('Notebook unavailable');return r.json()});
-async function openWithKey(raw,save){const m=await manifestPromise;const key=await crypto.subtle.importKey('raw',raw,{name:'AES-GCM'},false,['decrypt']);const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:decode(m.iv)},key,decode(m.ciphertext));if(save)sessionStorage.setItem('language-notebook-key',encode(raw));const html=new TextDecoder().decode(plain);document.open();document.write(html);document.close()}
-document.getElementById('access').addEventListener('submit',async e=>{e.preventDefault();const message=document.getElementById('message');const button=document.getElementById('open');button.disabled=true;message.textContent='Opening your notebook...';try{if(!crypto.subtle)throw Error('A secure browser connection is required.');const m=await manifestPromise;const material=await crypto.subtle.importKey('raw',new TextEncoder().encode(document.getElementById('passphrase').value.trim()),'PBKDF2',false,['deriveBits']);const raw=await crypto.subtle.deriveBits({name:'PBKDF2',salt:decode(m.salt),iterations:m.iterations,hash:'SHA-256'},material,256);await openWithKey(raw,true)}catch(error){message.textContent='Could not open the notebook. Check the access code and connection, then try again.';button.disabled=false}});
-(async()=>{try{const saved=sessionStorage.getItem('language-notebook-key');if(saved)await openWithKey(decode(saved),false)}catch{sessionStorage.removeItem('language-notebook-key')}})();
-</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js",{scope:"./"}).catch(()=>{});</script></body></html>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer"><title>Private language notebook</title><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icons/icon-192.png"><meta name="theme-color" content="#17352f"><meta name="notebook-generation" content="beda997030da028b9f92e8826ae65abb"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#102d29;color:#eff7f2;font:17px/1.6 system-ui;padding:24px}main{width:min(100%,470px)}h1{font:normal 45px/1.12 Georgia,serif}p{color:#c4d9ce}label{display:block;margin:24px 0 8px}input,button{width:100%;padding:14px;border-radius:9px;font:inherit}button{margin-top:16px;border:0;background:#cfeddc;color:#173c30;font-weight:600}button:disabled{opacity:.6}#message{min-height:28px}a{color:#cfeddc}</style></head><body><main><small>Personal study space</small><h1>Return to your next conversation.</h1><p>This language notebook is encrypted. Enter your access code to open it in this browser.</p><form id="access"><label for="passphrase">Access code</label><input id="passphrase" type="password" autocomplete="current-password" required spellcheck="false"><button id="open" type="submit">Open notebook</button><p id="message" role="status" aria-live="polite"></p></form><p id="offline" role="status">Checking this release's encrypted offline copy...</p><footer>The access code is used locally. Progress stays in this browser. No account is created.</footer></main><script>(()=>{'use strict';// Shared, dependency-free candidate decoder. No storage, network or credentials.
+const NOTEBOOK_MAX_DECODED_BYTES = 16 * 1024 * 1024;
+function notebookError(code, message) { return Object.assign(new Error(message), {code}); }
+function notebookDecode64(value) {
+  if (typeof value !== 'string' || value.length > 25 * 1024 * 1024 || !/^[A-Za-z0-9+/]*={0,2}$/.test(value)) throw notebookError('format','The notebook package is invalid. Reconnect and retry.');
+  try { return Uint8Array.from(atob(value), c => c.charCodeAt(0)); } catch { throw notebookError('format','The notebook package is invalid. Reconnect and retry.'); }
+}
+function notebookHasGzip(Decompress = globalThis.DecompressionStream) {
+  try { if (typeof Decompress !== 'function') return false; new Decompress('gzip'); return true; } catch { return false; }
+}
+function notebookAAD(meta) { return new TextEncoder().encode(JSON.stringify([2,'gzip',meta.uncompressedBytes,meta.generation])); }
+function notebookValidateEnvelope(meta, expectedGeneration) {
+  if (!meta || meta.algorithm !== 'AES-GCM' || meta.kdf !== 'PBKDF2-SHA-256' || meta.iterations !== 310000 || ![1,2].includes(meta.version)) throw notebookError('format','This notebook format is unsupported. Reconnect to refresh the notebook.');
+  if (meta.generation !== undefined && (!/^[a-f0-9]{32}$/.test(meta.generation) || (expectedGeneration && meta.generation !== expectedGeneration))) throw notebookError('generation','This notebook copy belongs to another release. Reconnect to refresh it.');
+  if (meta.version === 2 && (meta.contentEncoding !== 'gzip' || !/^[a-f0-9]{32}$/.test(meta.generation) || !Number.isSafeInteger(meta.uncompressedBytes) || meta.uncompressedBytes < 1 || meta.uncompressedBytes > NOTEBOOK_MAX_DECODED_BYTES)) throw notebookError('format','The compressed notebook metadata is unsupported or too large.');
+  if (meta.version === 1 && meta.contentEncoding !== undefined && meta.contentEncoding !== 'identity') throw notebookError('format','The legacy notebook format is unsupported.');
+  if (notebookDecode64(meta.iv).length !== 12 || notebookDecode64(meta.salt).length !== 16) throw notebookError('format','The notebook encryption metadata is invalid.');
+}
+async function notebookDecodeEnvelope(meta, rawKey, {expectedGeneration, Decompress = globalThis.DecompressionStream, cryptoApi = globalThis.crypto} = {}) {
+  notebookValidateEnvelope(meta, expectedGeneration);
+  if (meta.version === 2 && !notebookHasGzip(Decompress)) throw notebookError('unsupported-gzip','This browser needs the compatible notebook copy. Reopen the notebook with the compatible option.');
+  const cipher = notebookDecode64(meta.ciphertext);
+  if (cipher.length < 16 || cipher.length > 18 * 1024 * 1024) throw notebookError('format','The notebook package is incomplete or too large.');
+  const key = await cryptoApi.subtle.importKey('raw', rawKey, {name:'AES-GCM'}, false, ['decrypt']);
+  let plain;
+  try { plain = new Uint8Array(await cryptoApi.subtle.decrypt({name:'AES-GCM',iv:notebookDecode64(meta.iv),...(meta.version===2?{additionalData:notebookAAD(meta)}:{})},key,cipher)); }
+  catch { throw notebookError('authentication','Could not unlock the notebook. Check the access code and retry.'); }
+  if (meta.version === 2) {
+    const reader = new Blob([plain]).stream().pipeThrough(new Decompress('gzip')).getReader();
+    const chunks=[]; let bytes=0;
+    try {
+      for (;;) { const part=await reader.read(); if(part.done) break; bytes+=part.value.byteLength; if(bytes>NOTEBOOK_MAX_DECODED_BYTES || bytes>meta.uncompressedBytes){await reader.cancel();throw notebookError('length','The notebook exceeds its declared size. Reconnect and retry.');} chunks.push(part.value); }
+      if(bytes!==meta.uncompressedBytes) throw notebookError('length','The notebook size does not match. Reconnect and retry.');
+      plain=new Uint8Array(bytes);let offset=0;for(const chunk of chunks){plain.set(chunk,offset);offset+=chunk.byteLength;}
+    } catch(e) { if(e?.code==='length')throw e; throw notebookError('gzip','The notebook download could not be decompressed. Reconnect and retry.'); }
+  }
+  if(plain.byteLength>NOTEBOOK_MAX_DECODED_BYTES) throw notebookError('length','The notebook is too large to open safely.');
+  try { return new TextDecoder('utf-8',{fatal:true}).decode(plain); } catch { throw notebookError('text','The notebook text is invalid. Reconnect and retry.'); }
+}
+
+// Seed only a hash-verified encrypted response, never a decrypted document.
+async function notebookSeedEncrypted(generation,codec,response,expectedHash){
+ if(!('caches' in globalThis))return;
+ const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await response.clone().arrayBuffer())),v=>v.toString(16).padStart(2,'0')).join('');
+ if(hash!==expectedHash)throw Error('Encrypted payload hash mismatch');
+ const cache=await caches.open('argentine-notebook-gzip-candidate-'+generation+'-'+codec);
+ const path=codec==='gzip'?'/argentina/notebook.gzip.enc.json':'/argentina/notebook.enc.json';
+ await cache.put(new URL(path,location.origin).href,response);
+}
+// Included in candidate shell and decrypted app. Codec/generation are public.
+function notebookAssetPaths(codec) { return ['/argentina/','/argentina/index.html','/argentina/manifest.webmanifest','/argentina/icons/icon-192.png','/argentina/icons/icon-512.png',codec==='gzip'?'/argentina/notebook.gzip.enc.json':'/argentina/notebook.enc.json']; }
+async function notebookOfflineReady(generation,codec) {
+  if(!('serviceWorker' in navigator))throw Error('Offline installation is unavailable in this browser. Online practice remains available.');
+  const workerURL=new URL('/argentina/sw.js',location.origin);workerURL.searchParams.set('generation',generation);workerURL.searchParams.set('codec',codec);
+  const registration=await navigator.serviceWorker.register(workerURL.href,{scope:'/argentina/'});
+  const pending=registration.installing||registration.waiting;
+  if(pending&&pending.state!=='activated')await new Promise((resolve,reject)=>{const timer=setTimeout(()=>{pending.removeEventListener('statechange',changed);reject(Error('Offline setup did not finish. Reopen online to retry.'));},20000);function changed(){if(pending.state==='activated'){clearTimeout(timer);pending.removeEventListener('statechange',changed);resolve();}else if(pending.state==='redundant'){clearTimeout(timer);pending.removeEventListener('statechange',changed);reject(Error('Offline setup did not finish. Reopen online to retry.'));}}pending.addEventListener('statechange',changed);changed();});
+  const active=registration.active;if(!active)throw Error('Offline setup is not ready. Reopen online to retry.');
+  return await new Promise((resolve,reject)=>{const channel=new MessageChannel();const timer=setTimeout(()=>{channel.port1.close();reject(Error('Offline confirmation did not arrive. Reopen online to retry.'));},15000);channel.port1.onmessage=event=>{clearTimeout(timer);channel.port1.close();const ack=event.data;const expected=notebookAssetPaths(codec);if(ack?.type!=='NOTEBOOK_OFFLINE_ACK'||ack.generation!==generation||ack.codec!==codec||ack.ok!==true||JSON.stringify(ack.assets)!==JSON.stringify(expected))reject(Error('The exact offline copy is not confirmed. Reopen online to retry.'));else resolve(ack);};active.postMessage({type:'NOTEBOOK_ENSURE_OFFLINE',generation,codec},[channel.port2]);});
+}
+
+const generation="beda997030da028b9f92e8826ae65abb";
+const forcedIdentity=new URL(location.href).searchParams.get('codec')==='identity';
+let codec=!forcedIdentity&&notebookHasGzip()?'gzip':'identity';
+const payloadHashes={"identity":"1a5ba4ee0e00fbe018e841a023860d60a9aa473b82ec5125946c43b380cce895","gzip":"dcdbaa005dff42aedabe74aacf21d4ca6358c0ad8c9ad97658cd7cd5b41a1312"};
+let offlineRequest=0;
+function prepareOffline(selected){const request=++offlineRequest;window.__NOTEBOOK_OFFLINE_ACK=undefined;const node=document.getElementById('offline');if(node)node.textContent='Checking this encrypted offline copy...';notebookOfflineReady(generation,selected).then(ack=>{if(request!==offlineRequest)return;window.__NOTEBOOK_OFFLINE_ACK=ack;const node=document.getElementById('offline');if(node)node.textContent='Encrypted offline copy confirmed for this release.';}).catch(()=>{if(request!==offlineRequest)return;const node=document.getElementById('offline');if(node)node.textContent='Offline copy is not confirmed yet. Online opening remains available.';});}
+async function fetchManifest(selected){
+ const variant=selected==='gzip'?'notebook.gzip.enc.json':'notebook.enc.json';const url=new URL(variant,location.href);url.searchParams.set('generation',generation);
+ let response;try{response=await fetch(url,{cache:'no-store'});}catch{throw notebookError('network','This notebook copy is unavailable. Reconnect once and retry.');}
+ if(!response.ok)throw notebookError('network','This notebook copy is unavailable. Reconnect once and retry.');
+ const bytes=await response.clone().arrayBuffer();const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');
+ if(hash!==payloadHashes[selected])throw notebookError('generation','This notebook copy belongs to another release. Reconnect to refresh it.');
+ const cacheResponse=response.clone();let meta;try{meta=await response.json();}catch{throw notebookError('format','The notebook package is invalid. Reconnect and retry.');}
+ notebookValidateEnvelope(meta,generation);if(meta.version!==(selected==='gzip'?2:1))throw notebookError('format','The notebook codec does not match this copy.');
+ // Seed only verified encrypted bytes. Cache failures never block online use.
+ window.__NOTEBOOK_SEED_TASK=notebookSeedEncrypted(generation,selected,cacheResponse,payloadHashes[selected]).catch(()=>{});
+ return meta;
+}
+let manifestPromise;
+function getManifest(){if(!manifestPromise)manifestPromise=(async()=>{let selected=codec,meta;try{meta=await fetchManifest(selected);}catch(error){if(selected!=='gzip'||!['network','generation'].includes(error?.code))throw error;selected='identity';meta=await fetchManifest(selected);}codec=selected;window.__NOTEBOOK_SELECTED_CODEC=selected;window.__NOTEBOOK_SEED_TASK.then(()=>prepareOffline(selected));return meta;})().catch(error=>{manifestPromise=undefined;throw error;});return manifestPromise;}
+// A failed initial load is retried on Open. A successful load is reused even
+// after an incorrect code, without another encrypted payload transfer.
+getManifest().catch(()=>{});
+const encode=raw=>btoa(String.fromCharCode(...new Uint8Array(raw)));
+async function openWithKey(raw,save){const meta=await getManifest();const html=await notebookDecodeEnvelope(meta,raw,{expectedGeneration:generation});if(save)sessionStorage.setItem('language-notebook-key',encode(raw));document.open();document.write(html);document.close();}
+const form=document.getElementById('access');form.addEventListener('submit',async event=>{event.preventDefault();const status=document.getElementById('message'),button=document.getElementById('open');button.disabled=true;status.textContent=codec==='gzip'?'Opening your notebook...':'Opening the compatible notebook copy...';try{if(!crypto.subtle)throw notebookError('secure','A secure browser connection is required.');const meta=await getManifest();const material=await crypto.subtle.importKey('raw',new TextEncoder().encode(document.getElementById('passphrase').value.trim()),'PBKDF2',false,['deriveBits']);const raw=await crypto.subtle.deriveBits({name:'PBKDF2',salt:notebookDecode64(meta.salt),iterations:310000,hash:'SHA-256'},material,256);await openWithKey(raw,true);}catch(error){status.textContent=error?.code?error.message:'Could not open this notebook copy. Reconnect and retry.';button.disabled=false;}});
+(async()=>{const saved=sessionStorage.getItem('language-notebook-key');if(!saved)return;try{await openWithKey(notebookDecode64(saved),false);}catch(error){if(error?.code==='authentication')sessionStorage.removeItem('language-notebook-key');const status=document.getElementById('message');if(status)status.textContent=error?.code?error.message:'Reopen online to refresh this notebook copy.';}})();
+})();</script></body></html>
