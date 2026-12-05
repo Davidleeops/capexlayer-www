@@ -1,0 +1,25 @@
+{
+  "id": "/argentina/",
+  "name": "Argentine Spanish Practice",
+  "short_name": "Practice",
+  "start_url": "/argentina/",
+  "scope": "/argentina/",
+  "display": "standalone",
+  "background_color": "#102d29",
+  "theme_color": "#17352f",
+  "description": "Private vocabulary, guided practice and speaking exercises.",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
